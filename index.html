@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>γ計算トレーナー</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0b7a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="γ計算">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Layout: sticky header with 3 tabs, one column of cards (max 680px), key numbers in mono so they read like a pump display */
+:root{
+  --bg:#eef2f6;--surface:#ffffff;--surface2:#f5f7fa;--fg:#17202b;--muted:#5d6b7c;--line:#d5dde7;
+  --accent:#0b7a8a;--accent-fg:#ffffff;--accent-soft:#dcf1f3;
+  --key:#9a5300;--key-soft:#fff1dc;
+  --ok:#1b7f47;--ok-soft:#e1f4e8;--bad:#b93434;--bad-soft:#fbe5e5;
+  --sans:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151c;--surface:#171f2a;--surface2:#1d2733;--fg:#e6ebf1;--muted:#97a3b4;--line:#2b3644;--accent:#4cc3cd;--accent-fg:#06262a;--accent-soft:#143339;--key:#f0b35b;--key-soft:#3a2a12;--ok:#5fcf8a;--ok-soft:#163b26;--bad:#f08080;--bad-soft:#44201f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151c;--surface:#171f2a;--surface2:#1d2733;--fg:#e6ebf1;--muted:#97a3b4;--line:#2b3644;--accent:#4cc3cd;--accent-fg:#06262a;--accent-soft:#143339;--key:#f0b35b;--key-soft:#3a2a12;--ok:#5fcf8a;--ok-soft:#163b26;--bad:#f08080;--bad-soft:#44201f;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--sans);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+img{max-width:100%}
+h2{font-size:17px;margin:0 0 8px;text-wrap:balance}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:0}
+.n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600}
+.u{color:var(--muted);font-size:.9em}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;justify-content:space-between;gap:12px;height:54px}
+.brand{display:flex;align-items:baseline;gap:6px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.brand-g{font-family:var(--mono);font-size:24px;color:var(--accent);line-height:1}
+.tabs{display:flex;gap:4px}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:500;padding:6px 11px;border-radius:8px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 56px}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.seg{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:500;padding:7px 4px;border-radius:7px;cursor:pointer;min-width:0;white-space:nowrap}
+.seg button.on{background:var(--surface);color:var(--fg);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.10)}
+.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500;min-width:0}
+.f input,.f select{font:inherit;font-size:17px;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+.f input{font-family:var(--mono);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.fields{display:flex;flex-direction:column;gap:12px}
+.dil{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:15px}
+.dil input{font:inherit;font-family:var(--mono);font-weight:600;font-size:17px;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:6em;min-width:0}
+.dil .lab{font-size:13px;color:var(--muted);font-weight:500;width:100%}
+.key{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.key .lab{font-size:13px;color:var(--muted);width:100%}
+.key .big{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:34px;font-weight:600;color:var(--accent);line-height:1.1}
+.key .unit{font-size:16px;color:var(--fg)}
+.tip{background:var(--key-soft);border-radius:10px;padding:10px 14px;font-size:14px;margin-top:12px}
+.tip b{color:var(--key)}
+ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+ol.steps li{min-width:0}
+ol.steps li::marker{color:var(--muted);font-weight:700}
+.rangehint{font-size:13px;color:var(--muted);margin-top:-6px}
+.drill-head{display:flex;flex-direction:column;gap:10px}
+.score{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.score b{color:var(--fg);font-family:var(--mono);font-size:15px}
+.qtag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+.qtext{font-size:16px;line-height:1.75;margin-bottom:14px}
+.qtext .n{color:var(--accent)}
+.ansrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ansrow input{flex:1 1 120px;min-width:0;font:inherit;font-family:var(--mono);font-weight:600;font-size:20px;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.ansrow .unit{font-size:15px;color:var(--muted);min-width:3em}
+.btn{appearance:none;font:inherit;font-weight:700;font-size:15px;border:0;border-radius:9px;padding:10px 18px;cursor:pointer;background:var(--accent);color:var(--accent-fg)}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.link{appearance:none;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hint{margin-top:10px;font-size:14px;background:var(--surface2);border-radius:8px;padding:10px 12px}
+.fb{border-width:2px}
+.fb.ok{border-color:var(--ok)}
+.fb.bad{border-color:var(--bad)}
+.verdict{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.verdict .v{font-size:20px;font-weight:700}
+.fb.ok .v{color:var(--ok)}
+.fb.bad .v{color:var(--bad)}
+.diag{background:var(--bad-soft);border-radius:8px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.formula{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;background:var(--surface2);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:nowrap;line-height:1.9}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin-top:8px}
+.chain .box{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-family:var(--mono);font-weight:600}
+.chain .op{color:var(--key);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+.tw{overflow-x:auto;margin-top:8px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+td .n{font-weight:500}
+ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:5px}
+.foot{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+@media (prefers-reduced-motion:no-preference){.fb{animation:pop .25s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:.4}to{transform:none;opacity:1}}}
+@media (max-width:420px){.tab{padding:6px 8px;font-size:14px}.brand span:last-child{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="brand-g">γ</span><span>計算トレーナー</span></div>
+    <nav class="tabs" role="tablist" aria-label="画面">
+      <button class="tab" role="tab" data-tab="calc" id="tab-calc" aria-selected="true">計算</button>
+      <button class="tab" role="tab" data-tab="drill" id="tab-drill" aria-selected="false">ドリル</button>
+      <button class="tab" role="tab" data-tab="sheet" id="tab-sheet" aria-selected="false">公式</button>
+    </nav>
+  </div>
+</header>
+<main>
+
+<!-- ===== 計算 ===== -->
+<section class="panel" id="calc" role="tabpanel" aria-labelledby="tab-calc">
+  <div class="seg" id="calcMode" role="group" aria-label="計算の種類">
+    <button type="button" data-mode="rate" class="on">γ → mL/h</button>
+    <button type="button" data-mode="gamma">mL/h → γ</button>
+    <button type="button" data-mode="dilute">希釈を決める</button>
+  </div>
+
+  <div class="card">
+    <div class="fields">
+      <label class="f" id="rowPreset">薬剤と希釈（よくある組み合わせ）
+        <select id="preset"></select>
+      </label>
+      <p class="rangehint" id="rangeHint"></p>
+      <div class="grid">
+        <label class="f">体重 (kg)
+          <input id="wt" type="number" inputmode="decimal" step="any" min="1" value="60">
+        </label>
+        <label class="f" id="rowGamma">目標の投与量 (γ = μg/kg/min)
+          <input id="gam" type="number" inputmode="decimal" step="any" min="0" value="0.1">
+        </label>
+        <label class="f" id="rowRate" hidden>いまの流量 (mL/h)
+          <input id="rate" type="number" inputmode="decimal" step="any" min="0" value="3">
+        </label>
+        <label class="f" id="rowTgt" hidden>1 mL/h を何 γ にしたい？
+          <input id="tgt" type="number" inputmode="decimal" step="any" min="0" value="0.1">
+        </label>
+      </div>
+      <div class="dil" id="rowDil">
+        <span class="lab">希釈（薬剤量と溶液量）</span>
+        <input id="mg" type="number" inputmode="decimal" step="any" min="0" value="3" aria-label="薬剤量 mg"> <span>mg を</span>
+        <input id="ml" type="number" inputmode="decimal" step="any" min="0" value="50" aria-label="溶液量 mL"> <span>mL に希釈</span>
+      </div>
+      <div class="dil" id="rowSyr" hidden>
+        <span class="lab">シリンジ（溶液）の量</span>
+        <input id="syr" type="number" inputmode="decimal" step="any" min="0" value="50" aria-label="溶液量 mL"> <span>mL に希釈する</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="calcOut" aria-live="polite"></div>
+</section>
+
+<!-- ===== ドリル ===== -->
+<section class="panel" id="drill" role="tabpanel" aria-labelledby="tab-drill" hidden>
+  <div class="drill-head">
+    <div class="seg" id="level" role="group" aria-label="難易度">
+      <button type="button" data-lv="1" class="on">基本</button>
+      <button type="button" data-lv="2">実戦</button>
+      <button type="button" data-lv="3">上級</button>
+    </div>
+    <p class="small muted" id="levelDesc"></p>
+    <div class="score">
+      <span>正解 <b id="scCorrect">0</b> / <span id="scTotal">0</span></span>
+      <span>連続正解 <b id="scStreak">0</b></span>
+      <span>最高連続 <b id="scBest">0</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="qtag" id="qTag">問題 1</span>
+    <p class="qtext" id="qText"></p>
+    <form id="ansForm" autocomplete="off">
+      <div class="ansrow">
+        <input id="ans" type="number" inputmode="decimal" step="any" placeholder="答え" aria-label="答え">
+        <span class="unit" id="ansUnit"></span>
+        <button class="btn" type="submit" id="submitBtn">答える</button>
+      </div>
+    </form>
+    <p class="small muted" style="margin-top:8px">正答の ±3% 以内なら正解。Enter でも答えられます。</p>
+    <div style="margin-top:8px"><button type="button" class="link" id="hintBtn">ヒントを見る</button></div>
+    <div class="hint" id="hint" hidden></div>
+  </div>
+
+  <div class="card fb" id="fb" hidden aria-live="polite"></div>
+  <button type="button" class="btn wide" id="nextBtn" hidden>次の問題 →</button>
+</section>
+
+<!-- ===== 公式 ===== -->
+<section class="panel" id="sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
+  <div class="card">
+    <h2>γ（ガンマ）とは</h2>
+    <p><b>1 γ = 1 μg/kg/min</b>。体重 1 kg あたり、1 分間に 1 μg 入る速さです。薬の量ではなく「速さ」の単位なので、答えは必ず「体重」と「時間」を通ります。</p>
+    <div class="chain" aria-label="単位の流れ">
+      <span class="box">γ (μg/kg/min)</span><span class="op">× 体重</span>
+      <span class="box">μg/min</span><span class="op">× 60</span>
+      <span class="box">μg/h</span><span class="op">÷ 濃度 (μg/mL)</span>
+      <span class="box">mL/h</span>
+    </div>
+    <p class="small muted" style="margin-top:8px">逆方向（mL/h → γ）は右から左へ、掛け算と割り算を入れ替えるだけ。</p>
+  </div>
+
+  <div class="card">
+    <h2>公式</h2>
+    <div class="formula">流量 (mL/h) = γ × 体重 (kg) × 60 ÷ 濃度 (μg/mL)<br>γ = 流量 (mL/h) × 濃度 (μg/mL) ÷ 60 ÷ 体重 (kg)<br>濃度 (μg/mL) = 薬剤量 (mg) ÷ 溶液量 (mL) × 1000</div>
+    <div class="tip"><b>まず「1 mL/h = 何 γ」を出す</b>。濃度 (μg/mL) ÷ (60 × 体重) がその値。あとは 目標 γ ÷ その値 = mL/h。流量を変えるたびに毎回この 1 個の数字で済みます。</div>
+  </div>
+
+  <div class="card">
+    <h2>希釈の裏ワザ</h2>
+    <ul class="plain">
+      <li><b>体重 × 3 mg を 50 mL</b> に → <span class="n">1 mL/h = 1 γ</span>（ドパミン、ドブタミンなど）</li>
+      <li><b>体重 × 0.3 mg を 50 mL</b> に → <span class="n">1 mL/h = 0.1 γ</span>（ノルアドレナリン、アドレナリンなど）</li>
+      <li>一般形：濃度を <b>体重 × 0.06 mg/mL</b> にすると 1 mL/h = 1 γ</li>
+    </ul>
+    <p class="small muted" style="margin-top:8px">理由：1 γ × 体重 × 60 分 = 体重 × 60 μg/h = 体重 × 0.06 mg/h。これを 1 mL に入れれば 1 mL/h で済む。50 mL なら × 50 で体重 × 3 mg。</p>
+  </div>
+
+  <div class="card">
+    <h2>主な薬剤と常用量（目安）</h2>
+    <div class="tw">
+      <table>
+        <thead><tr><th>薬剤</th><th>常用量 (γ)</th><th>よくある希釈</th></tr></thead>
+        <tbody id="drugTable"></tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin-top:8px">用量は学習用の一般的な目安です。実際は添付文書と施設のプロトコルに従ってください。</p>
+  </div>
+
+  <div class="card">
+    <h2>γ ではない薬に注意</h2>
+    <div class="tw">
+      <table>
+        <thead><tr><th>薬剤</th><th>単位</th><th>γ への変換</th></tr></thead>
+        <tbody>
+          <tr><td>プロポフォール</td><td class="n">mg/kg/h</td><td>× 1000 ÷ 60（約 × 16.7）</td></tr>
+          <tr><td>デクスメデトミジン</td><td class="n">μg/kg/h</td><td>÷ 60</td></tr>
+          <tr><td>ヘパリン・インスリン</td><td class="n">単位/h</td><td>体重で割らない（γ にしない）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>間違いの 9 割はこの 3 つ</h2>
+    <ul class="plain">
+      <li><b>× 1000</b>：mg と μg の変換を忘れる、または 2 回かける</li>
+      <li><b>× 60</b>：「分」と「時間」の向きを逆にする</li>
+      <li><b>× 体重</b>：かけ忘れる、または割り算に入れ忘れる</li>
+    </ul>
+    <p class="small muted" style="margin-top:8px">答えが出たら「ドパミン 5 γ で 1,000 mL/h」のように桁がおかしくないか、常用量の表と見比べて確かめる癖をつけましょう。</p>
+  </div>
+  <p class="foot">γ計算トレーナー · 麻酔科の学生教育用</p>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+
+/* ---------- utilities ---------- */
+function dec(x,cap){var a=Math.abs(x);var d=a>=100?1:a>=10?2:a>=1?2:a>=0.1?3:4;if(cap!=null)d=Math.min(d,cap);return d}
+function fmt(x,cap){if(!isFinite(x))return '—';var d=dec(x,cap);return Number(x.toFixed(d)).toLocaleString('ja-JP',{maximumFractionDigits:d})}
+function N(x,cap,unit){return '<span class="n">'+fmt(x,cap)+'</span>'+(unit?' <span class="u">'+unit+'</span>':'')}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function rint(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+var store={
+  get:function(){try{return JSON.parse(localStorage.getItem('gammaTrainer')||'{}')||{}}catch(e){return {}}},
+  set:function(o){try{localStorage.setItem('gammaTrainer',JSON.stringify(o))}catch(e){}}
+};
+
+/* ---------- drug data (teaching values) ---------- */
+var DRUGS=[
+  {n:'ノルアドレナリン',dils:[[3,50],[5,50],[1,50]],gs:[0.03,0.05,0.1,0.15,0.2,0.3],per:0.1,range:'0.03–0.3'},
+  {n:'アドレナリン',dils:[[3,50],[1,50]],gs:[0.03,0.05,0.1,0.2],per:0.1,range:'0.03–0.3'},
+  {n:'ドパミン',dils:[[600,200],[150,50]],gs:[3,5,8,10],per:1,range:'3–10'},
+  {n:'ドブタミン',dils:[[600,200],[150,50]],gs:[3,5,8],per:1,range:'3–10'},
+  {n:'レミフェンタニル',dils:[[2,40],[2,20],[5,50]],gs:[0.1,0.15,0.2,0.25,0.3,0.5],per:0.1,range:'0.1–0.5'},
+  {n:'フェニレフリン',dils:[[5,50],[1,10]],gs:[0.1,0.2,0.5],per:0.1,range:'0.1–0.5'},
+  {n:'ニカルジピン',dils:[[10,10],[50,50]],gs:[1,2,3,4,6],per:1,range:'0.5–6'},
+  {n:'ニトログリセリン',dils:[[25,50],[50,100]],gs:[0.5,1,2,3,5],per:1,range:'0.5–5'},
+  {n:'ミルリノン',dils:[[10,50],[22.5,50]],gs:[0.25,0.5,0.75],per:0.1,range:'0.25–0.75'},
+  {n:'ランジオロール',dils:[[50,50],[150,50]],gs:[1,2,5,10,20],per:1,range:'1–40'}
+];
+
+/* ---------- tabs ---------- */
+var TABS=['calc','drill','sheet'];
+function showTab(t){
+  if(TABS.indexOf(t)<0)t='calc';
+  $$('.tab').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===t))});
+  $$('.panel').forEach(function(p){p.hidden=p.id!==t});
+  if(location.hash!=='#'+t){try{location.hash=t}catch(e){}}
+  if(t==='drill'&&!Q)newQuestion();
+}
+$$('.tab').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab)})});
+window.addEventListener('hashchange',function(){showTab(location.hash.slice(1))});
+
+/* ---------- calculator ---------- */
+var mode='rate';
+var presetSel=$('#preset');
+(function fillPresets(){
+  var html='';
+  DRUGS.forEach(function(d,di){d.dils.forEach(function(dl,ki){
+    html+='<option value="'+di+'-'+ki+'">'+d.n+'　'+fmt(dl[0])+' mg / '+fmt(dl[1])+' mL</option>';
+  })});
+  html+='<option value="custom">自分で入力</option>';
+  presetSel.innerHTML=html;
+  presetSel.value='0-0';
+})();
+function applyPreset(){
+  var v=presetSel.value;
+  if(v==='custom'){$('#rangeHint').textContent='';return}
+  var p=v.split('-'),d=DRUGS[+p[0]],dl=d.dils[+p[1]];
+  $('#mg').value=dl[0];$('#ml').value=dl[1];
+  $('#rangeHint').textContent=d.n+' の常用量はおよそ '+d.range+' γ';
+  calc();
+}
+presetSel.addEventListener('change',applyPreset);
+['#mg','#ml'].forEach(function(s){$(s).addEventListener('input',function(){presetSel.value='custom';$('#rangeHint').textContent='';calc()})});
+['#wt','#gam','#rate','#tgt','#syr'].forEach(function(s){$(s).addEventListener('input',calc)});
+$$('#calcMode button').forEach(function(b){b.addEventListener('click',function(){
+  mode=b.dataset.mode;
+  $$('#calcMode button').forEach(function(x){x.classList.toggle('on',x===b)});
+  $('#rowGamma').hidden=mode!=='rate';
+  $('#rowRate').hidden=mode!=='gamma';
+  $('#rowTgt').hidden=mode!=='dilute';
+  $('#rowDil').hidden=mode==='dilute';
+  $('#rowSyr').hidden=mode!=='dilute';
+  $('#rowPreset').hidden=mode==='dilute';
+  $('#rangeHint').hidden=mode==='dilute';
+  calc();
+})});
+function calc(){
+  var W=+$('#wt').value,mg=+$('#mg').value,ml=+$('#ml').value,g=+$('#gam').value,r=+$('#rate').value,t=+$('#tgt').value,S=+$('#syr').value;
+  var out=$('#calcOut'),h='';
+  if(!(W>0)){out.innerHTML='<p class="muted">体重を入力してください。</p>';return}
+  if(mode!=='dilute'&&!(mg>0&&ml>0)){out.innerHTML='<p class="muted">薬剤量と溶液量を入力してください。</p>';return}
+  var C=mg/ml*1000; // μg/mL
+  var k=C/(60*W);  // γ per 1 mL/h
+  if(mode==='rate'){
+    var rate=g*W*60/C;
+    h+='<div class="key"><span class="lab">ポンプの設定</span><span class="big">'+fmt(rate,1)+'</span><span class="unit">mL/h</span></div>';
+    h+='<ol class="steps">';
+    h+='<li>濃度：'+N(mg)+' mg ÷ '+N(ml)+' mL = '+N(mg/ml)+' mg/mL = '+N(C,1,'μg/mL')+'</li>';
+    h+='<li>1 分あたり：'+N(g)+' γ × '+N(W)+' kg = '+N(g*W,2,'μg/min')+'</li>';
+    h+='<li>1 時間あたり：× 60 = '+N(g*W*60,1,'μg/h')+'</li>';
+    h+='<li>流量：'+N(g*W*60,1)+' μg/h ÷ '+N(C,1)+' μg/mL = <b>'+N(rate,1,'mL/h')+'</b></li>';
+    h+='</ol>';
+    h+='<div class="tip">この希釈では <b>1 mL/h = '+fmt(k)+' γ</b>。次からは「目標 γ ÷ '+fmt(k)+'」だけで流量が出ます。</div>';
+  }else if(mode==='gamma'){
+    var gam=r*C/(60*W);
+    h+='<div class="key"><span class="lab">いまの投与量</span><span class="big">'+fmt(gam)+'</span><span class="unit">γ（μg/kg/min）</span></div>';
+    h+='<ol class="steps">';
+    h+='<li>濃度：'+N(mg)+' mg ÷ '+N(ml)+' mL = '+N(mg/ml)+' mg/mL = '+N(C,1,'μg/mL')+'</li>';
+    h+='<li>1 時間に入る量：'+N(r,1)+' mL/h × '+N(C,1)+' μg/mL = '+N(r*C,1,'μg/h')+'</li>';
+    h+='<li>1 分あたり：÷ 60 = '+N(r*C/60,2,'μg/min')+'</li>';
+    h+='<li>体重あたり：÷ '+N(W)+' kg = <b>'+N(gam,null,'γ')+'</b></li>';
+    h+='</ol>';
+    h+='<div class="tip">この希釈では <b>1 mL/h = '+fmt(k)+' γ</b>。流量 × '+fmt(k)+' がそのまま γ です。</div>';
+  }else{
+    if(!(t>0&&S>0)){out.innerHTML='<p class="muted">目標の γ とシリンジの量を入力してください。</p>';return}
+    var perML=t*W*60/1000; // mg per mL
+    var total=perML*S;
+    h+='<div class="key"><span class="lab">シリンジに入れる薬剤量</span><span class="big">'+fmt(total,2)+'</span><span class="unit">mg を '+fmt(S)+' mL に</span></div>';
+    h+='<ol class="steps">';
+    h+='<li>1 mL/h で '+N(t)+' γ にしたい → 1 時間に '+N(t)+' × '+N(W)+' kg × 60 = '+N(t*W*60,1,'μg')+' = '+N(perML,3,'mg')+' が入ればよい</li>';
+    h+='<li>それが 1 mL 分なので、濃度は '+N(perML,3,'mg/mL')+'</li>';
+    h+='<li>'+N(S)+' mL 作るなら × '+N(S)+' = <b>'+N(total,2,'mg')+'</b></li>';
+    h+='</ol>';
+    if(Math.abs(S-50)<1e-9&&Math.abs(t-1)<1e-9)h+='<div class="tip">これが <b>「体重 × 3 mg を 50 mL」</b> の法則です（'+fmt(W)+' × 3 = '+fmt(total,2)+'）。</div>';
+    else if(Math.abs(S-50)<1e-9&&Math.abs(t-0.1)<1e-9)h+='<div class="tip">これが <b>「体重 × 0.3 mg を 50 mL」</b> の法則です（'+fmt(W)+' × 0.3 = '+fmt(total,2)+'）。</div>';
+    else h+='<div class="tip">覚え方：1 mL/h = 1 γ なら <b>体重 × 0.06 mg/mL</b>。50 mL なら体重 × 3 mg。</div>';
+  }
+  out.innerHTML=h;
+}
+
+/* ---------- drill ---------- */
+var level=1,Q=null,qn=0;
+var saved=store.get();
+var stats={correct:0,total:0,streak:0,best:+saved.best||0};
+var LEVELS={1:'基本：きれいな体重、代表的な希釈。「γ → mL/h」と「mL/h → γ」だけ。',2:'実戦：体重も希釈もバラバラ。希釈の設計問題も出ます。',3:'上級：mg/kg/h・μg/kg/h の薬との変換、1 時間あたりの量など。'};
+function setLevel(lv){level=lv;$$('#level button').forEach(function(b){b.classList.toggle('on',+b.dataset.lv===lv)});$('#levelDesc').textContent=LEVELS[lv];newQuestion()}
+$$('#level button').forEach(function(b){b.addEventListener('click',function(){setLevel(+b.dataset.lv)})});
+$('#levelDesc').textContent=LEVELS[1];
+
+function renderScore(){
+  $('#scCorrect').textContent=stats.correct;$('#scTotal').textContent=stats.total;
+  $('#scStreak').textContent=stats.streak;$('#scBest').textContent=stats.best;
+}
+renderScore();
+
+function conc(mg,ml){return '<span class="n">'+fmt(mg)+'</span> mg を <span class="n">'+fmt(ml)+'</span> mL に希釈'}
+
+function genQuestion(){
+  var types=level===1?['A','B']:level===2?['A','A','B','B','C']:['A','B','C','D','D'];
+  var type=pick(types);
+  var d=pick(DRUGS);
+  var W=level===1?pick([40,50,60,70,80]):rint(38,98);
+  var dl=level===1?d.dils[0]:pick(d.dils);
+  var mg=dl[0],ml=dl[1],C=mg/ml*1000,k=C/(60*W);
+  var q={type:type,d:d,W:W,mg:mg,ml:ml,C:C,k:k};
+  var concStep='濃度：'+N(mg)+' mg ÷ '+N(ml)+' mL = '+N(mg/ml)+' mg/mL = '+N(C,1,'μg/mL');
+  if(type==='A'){
+    var g=pick(d.gs);
+    q.ans=g*W*60/C;q.unit='mL/h';q.cap=1;
+    q.text='体重 '+N(W)+' kg の患者。'+d.n+' '+conc(mg,ml)+'した。<br>'+N(g)+' γ で投与するには、ポンプを何 mL/h に設定する？';
+    q.hint='流量 (mL/h) = γ × 体重 × 60 ÷ 濃度 (μg/mL)。濃度はまず mg/mL を出して ×1000。';
+    q.steps=[concStep,'1 分あたり：'+N(g)+' γ × '+N(W)+' kg = '+N(g*W,2,'μg/min'),'1 時間あたり：× 60 = '+N(g*W*60,1,'μg/h'),'流量：÷ '+N(C,1)+' μg/mL = <b>'+N(q.ans,1,'mL/h')+'</b>'];
+    q.tip='この希釈では 1 mL/h = '+fmt(k)+' γ。'+fmt(g)+' ÷ '+fmt(k)+' でも同じ答えになります。';
+  }else if(type==='B'){
+    var g2=pick(d.gs);var r=g2*W*60/C;
+    r=level===1?Math.max(1,Math.round(r)):Math.max(0.1,Math.round(r*10)/10);
+    q.ans=r*C/(60*W);q.unit='γ';q.cap=null;
+    q.text='体重 '+N(W)+' kg の患者。'+d.n+' '+conc(mg,ml)+'したものが '+N(r,1)+' mL/h で流れている。<br>これは何 γ？';
+    q.hint='γ = 流量 × 濃度 (μg/mL) ÷ 60 ÷ 体重。1 時間に入る μg → 1 分あたり → 体重で割る。';
+    q.steps=[concStep,'1 時間に入る量：'+N(r,1)+' mL/h × '+N(C,1)+' μg/mL = '+N(r*C,1,'μg/h'),'1 分あたり：÷ 60 = '+N(r*C/60,2,'μg/min'),'体重あたり：÷ '+N(W)+' kg = <b>'+N(q.ans,null,'γ')+'</b>'];
+    q.tip='この希釈では 1 mL/h = '+fmt(k)+' γ。'+fmt(r,1)+' × '+fmt(k)+' でも同じ。常用量（'+d.range+' γ）と比べて桁が合っているか確認。';
+  }else if(type==='C'){
+    var t=d.per,S=pick([50,50,20]);
+    q.ans=t*W*60*S/1000;q.unit='mg';q.cap=2;
+    q.text='体重 '+N(W)+' kg の患者。'+N(S)+' mL のシリンジで '+d.n+' を「<b>1 mL/h = '+N(t)+' γ</b>」になるように作りたい。<br>薬剤を何 mg 入れる？';
+    q.hint='1 mL/h で t γ → 1 時間に t × 体重 × 60 μg が必要。それが 1 mL 分。シリンジ全量なら × 容量。';
+    q.steps=['1 mL/h で '+N(t)+' γ → 1 時間に '+N(t)+' × '+N(W)+' × 60 = '+N(t*W*60,1,'μg')+' = '+N(t*W*60/1000,3,'mg'),'それが 1 mL 分なので濃度は '+N(t*W*60/1000,3,'mg/mL'),N(S)+' mL 作るなら × '+N(S)+' = <b>'+N(q.ans,2,'mg')+'</b>'];
+    q.tip=(S===50&&t===1)?'「体重 × 3 mg を 50 mL」の法則そのものです。':(S===50&&t===0.1)?'「体重 × 0.3 mg を 50 mL」の法則そのものです。':'一般形：1 mL/h = 1 γ にするには濃度を体重 × 0.06 mg/mL に。';
+  }else{
+    var sub=pick(['p2g','d2g','r2p','g2mg']);
+    if(sub==='p2g'){
+      var x=pick([2,4,6,8,10]);q.ans=x*1000/60;q.unit='γ';q.cap=1;
+      q.text='プロポフォール '+N(x)+' mg/kg/h で投与中。<br>これを γ（μg/kg/min）に直すと？';
+      q.hint='mg → μg で ×1000、/h → /min で ÷60。体重はもう入っているので触らない。';
+      q.steps=[N(x)+' mg/kg/h = '+N(x*1000)+' μg/kg/h（× 1000）','÷ 60 で 1 分あたり → <b>'+N(q.ans,1,'γ')+'</b>'];
+      q.tip='mg/kg/h × 16.7 ≒ γ。プロポフォールを γ で語る人は少ないですが、単位の読み替えとして知っておくと混乱しません。';
+    }else if(sub==='d2g'){
+      var y=pick([0.2,0.4,0.7]);q.ans=y/60;q.unit='γ';q.cap=null;
+      q.text='デクスメデトミジン '+N(y)+' μg/kg/h で投与中。<br>これは何 γ？';
+      q.hint='μg はそのまま。/h → /min で ÷60 だけ。';
+      q.steps=[N(y)+' μg/kg/h ÷ 60 = <b>'+N(q.ans,null,'γ')+'</b>'];
+      q.tip='デクスメデトミジンは μg/kg/「h」の薬。γ と桁が違うので、オーダーの単位は必ず確認。';
+    }else if(sub==='r2p'){
+      var z=pick([4,6,8,10]);var rr=Math.round(z*W/10);q.ans=rr*10/W;q.unit='mg/kg/h';q.cap=2;
+      q.text='体重 '+N(W)+' kg の患者に 1% プロポフォール（10 mg/mL）が '+N(rr)+' mL/h で流れている。<br>何 mg/kg/h？';
+      q.hint='1 時間に入る mg = 流量 × 10。それを体重で割る。分に直さなくてよい。';
+      q.steps=['1 時間に入る量：'+N(rr)+' mL/h × 10 mg/mL = '+N(rr*10,1,'mg/h'),'体重で割る：÷ '+N(W)+' kg = <b>'+N(q.ans,2,'mg/kg/h')+'</b>'];
+      q.tip='1% = 10 mg/mL は即答できるように。';
+    }else{
+      var g3=pick(d.gs);q.ans=g3*W*60/1000;q.unit='mg';q.cap=3;
+      q.text='体重 '+N(W)+' kg の患者に '+d.n+' を '+N(g3)+' γ で投与している。<br>1 時間に入る薬剤は何 mg？';
+      q.hint='γ × 体重 × 60 で μg/h。それを ÷1000 で mg。';
+      q.steps=[N(g3)+' γ × '+N(W)+' kg = '+N(g3*W,2,'μg/min'),'× 60 = '+N(g3*W*60,1,'μg/h'),'÷ 1000 = <b>'+N(q.ans,3,'mg/h')+'</b>'];
+      q.tip='希釈に関係なく決まる量です。シリンジの残量と見比べると、交換タイミングが読めます。';
+    }
+  }
+  return q;
+}
+
+function newQuestion(){
+  Q=genQuestion();qn++;
+  $('#qTag').textContent='問題 '+qn;
+  $('#qText').innerHTML=Q.text;
+  $('#ansUnit').textContent=Q.unit;
+  var a=$('#ans');a.value='';a.disabled=false;
+  $('#submitBtn').disabled=false;
+  $('#hint').hidden=true;$('#hint').textContent=Q.hint;$('#hintBtn').textContent='ヒントを見る';
+  $('#fb').hidden=true;$('#nextBtn').hidden=true;
+  if(!$('#drill').hidden)a.focus();
+}
+$('#hintBtn').addEventListener('click',function(){var hd=$('#hint');hd.hidden=!hd.hidden;this.textContent=hd.hidden?'ヒントを見る':'ヒントを閉じる'});
+$('#nextBtn').addEventListener('click',newQuestion);
+
+function isClose(u,t,cap){var tol=Math.max(Math.abs(t)*0.03,0.5*Math.pow(10,-dec(t,cap)));return Math.abs(u-t)<=tol+1e-9}
+function diagnose(u,t,W){
+  var f=[[1000,'mg と μg の変換（× 1000）が抜けている、または 2 回かかっています。'],[60,'分と時間の変換（× 60）が抜けている、または向きが逆です。'],[W,'体重をかけ忘れている、または余計にかけています。'],[60000,'× 1000 と × 60 の両方が抜けています。'],[10,'桁が 1 つずれています。濃度の mg/mL を確認。']];
+  for(var i=0;i<f.length;i++){var k=f[i][0];if(isClose(u,t*k,null)||isClose(u,t/k,null))return f[i][1]}
+  return null;
+}
+$('#ansForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  if(!Q)return;
+  if($('#ans').disabled){newQuestion();return}
+  var raw=$('#ans').value.replace(/[，,]/g,'').replace(/[０-９．]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0)});
+  var u=parseFloat(raw);
+  if(!isFinite(u)){$('#ans').focus();return}
+  var ok=isClose(u,Q.ans,Q.cap);
+  stats.total++;
+  if(ok){stats.correct++;stats.streak++;if(stats.streak>stats.best){stats.best=stats.streak;store.set({best:stats.best})}}
+  else stats.streak=0;
+  renderScore();
+  var fb=$('#fb');fb.className='card fb '+(ok?'ok':'bad');
+  var h='<div class="verdict"><span class="v">'+(ok?'正解':'不正解')+'</span><span>正答 <b class="n">'+fmt(Q.ans,Q.cap)+'</b> '+Q.unit+'　あなたの答え <span class="n">'+fmt(u)+'</span></span></div>';
+  if(!ok){var dg=diagnose(u,Q.ans,Q.W);if(dg)h+='<div class="diag">'+dg+'</div>'}
+  h+='<h3>解き方</h3><ol class="steps">'+Q.steps.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ol>';
+  if(Q.tip)h+='<div class="tip">'+Q.tip+'</div>';
+  fb.innerHTML=h;fb.hidden=false;
+  $('#ans').disabled=true;$('#submitBtn').disabled=true;
+  var nb=$('#nextBtn');nb.hidden=false;nb.focus();
+});
+
+/* ---------- sheet: drug table ---------- */
+$('#drugTable').innerHTML=DRUGS.map(function(d){return '<tr><td>'+d.n+'</td><td class="n">'+d.range+'</td><td>'+d.dils.map(function(dl){return fmt(dl[0])+' mg/'+fmt(dl[1])+' mL'}).join('、')+'</td></tr>'}).join('');
+
+/* ---------- boot ---------- */
+applyPreset();
+showTab(location.hash.slice(1));
+})();
+</script>
+<script>
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+}
+</script>
+</body>
+</html>
